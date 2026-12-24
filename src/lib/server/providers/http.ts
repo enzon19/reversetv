@@ -1,4 +1,4 @@
-export const USER_AGENT = 'ReverseTV/0.1.8';
+export const USER_AGENT = 'ReverseTV/0.2.0';
 
 export class ProviderError extends Error {
 	constructor(
