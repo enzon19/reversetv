@@ -21,6 +21,7 @@ type WeTrakrItem = {
 	first_air_date?: string;
 };
 
+// Only comes with extended=interactions, even though the docs examples show it without.
 type Tracking<T> = { interactions?: { user?: { tracking?: { last?: T } } } };
 
 type Episode = { number: number; air_date?: string; air_datetime?: string };
@@ -35,7 +36,13 @@ type SeasonState = { number: number } & Tracking<{
 }>;
 
 type EpisodeState = Episode &
-	Tracking<{ status?: string; watched_count?: number; last_watched_at?: string }>;
+	Tracking<{
+		status?: string;
+		watched_count?: number;
+		last_watched_at?: string;
+		tracked_at?: string;
+		last_watched_unknown?: boolean;
+	}>;
 
 type WatchedMovieRow = { id: number; ids?: ExternalIds; last_watched_at?: string };
 type WatchedEpisodeRow = { show_id: number; show_ids?: ExternalIds; last_watched_at?: string };
@@ -206,7 +213,9 @@ export const wetrakr: Provider = {
 		assertId(id);
 		const [show, states] = await Promise.all([
 			getShowTree(id, token),
-			get(`/shows/${id}/seasons`, token).then((res) => res.json() as Promise<SeasonState[]>)
+			get(`/shows/${id}/seasons?extended=interactions`, token).then(
+				(res) => res.json() as Promise<SeasonState[]>
+			)
 		]);
 		const stateByNumber = new Map(states.map((state) => [state.number, state]));
 
@@ -231,7 +240,7 @@ export const wetrakr: Provider = {
 		const season = show.seasons?.find((e) => e.number === seasonNumber);
 		if (!season) return null;
 
-		const res = await get(`/seasons/${season.id}/episodes`, token);
+		const res = await get(`/seasons/${season.id}/episodes?extended=interactions`, token);
 		const episodes: EpisodeState[] = await res.json();
 
 		return {
@@ -243,7 +252,9 @@ export const wetrakr: Provider = {
 						number: episode.number,
 						aired: hasAired(episode),
 						completed: last?.status === 'watched' || !!last?.watched_count,
-						lastWatchedAt: last?.last_watched_at
+						lastWatchedAt: last?.last_watched_unknown
+							? undefined
+							: (last?.last_watched_at ?? last?.tracked_at)
 					};
 				})
 				.filter(({ aired, completed }) => aired || completed)
