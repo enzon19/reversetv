@@ -1,25 +1,16 @@
-import { PUBLIC_TRAKT_ID } from '$env/static/public';
-import { TRAKT_SECRET } from '$env/static/private';
+import { clearSession, getSession } from '$lib/server/session';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ cookies }) => {
-	const body = {
-		token: cookies.get('access_token'),
-		client_id: PUBLIC_TRAKT_ID,
-		client_secret: TRAKT_SECRET
-	};
+	const { provider, accessToken, refreshToken } = getSession(cookies);
 
-	const request = await fetch('https://api.trakt.tv/oauth/revoke', {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			'User-Agent': 'ReverseTV/0.1.8',
-			'trakt-api-version': '2',
-			'trakt-api-key': PUBLIC_TRAKT_ID
-		},
-		body: JSON.stringify(body)
-	});
+	try {
+		await provider.revoke({ accessToken, refreshToken });
+	} catch (e) {
+		// The user still leaves this site, even if the service did not answer.
+		console.error('Token revoke failed:', e);
+	}
 
-	if (request.status !== 200) return new Response('Error', { status: 500 });
-	return new Response('Success', { status: 200 });
+	clearSession(cookies);
+	return new Response('Success');
 };

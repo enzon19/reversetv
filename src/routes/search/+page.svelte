@@ -3,7 +3,7 @@
 
 	let { data } = $props();
 	let query = $derived(data.query || '');
-	let results = $derived(data.searchResults);
+	let results = $derived(data.results);
 </script>
 
 <svelte:head>
@@ -15,11 +15,14 @@
 	<div class="mt-2 grid grid-cols-[repeat(auto-fill,_minmax(170px,_1fr))] gap-0 gap-y-3 sm:gap-3">
 		{#each results as item}
 			<Poster
-				title={item?.[item.type]?.title || ''}
-				id={item?.[item.type]?.ids?.tmdb || 0}
+				title={item.title}
+				id={item.tmdb}
 				type={item.type}
-				href={`/${item.type}s/` + item?.[item.type]?.ids?.slug}
+				href={`/${item.type}s/${item.id}`}
+				src={item.poster}
 			/>
+		{:else}
+			<span>Nothing here.</span>
 		{/each}
 	</div>
 </div>

@@ -3,10 +3,10 @@
 	import Details from '$lib/components/Details.svelte';
 
 	let { data } = $props();
-	let { user, item, acc } = data;
+	let { user, item } = data;
 	const type = 'movies';
 </script>
 
-<Details {item} {type}>
-	<Results {user} {type} {item} {acc} />
+<Details {item} {user}>
+	<Results {user} {type} {item} />
 </Details>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { PUBLIC_TMDB_KEY } from '$env/static/public';
 	import { Skeleton } from '$lib/elements/ui/skeleton';
+	import type { MediaType } from '$lib/types';
 	import { DateTime } from 'luxon';
 
 	let {
@@ -9,42 +10,66 @@
 		type,
 		href,
 		date,
-		src = $bindable()
+		src
 	}: {
-		title: string;
-		id: string | number;
-		type: 'movie' | 'show';
+		title?: string;
+		/** TMDB id, used to find what is missing: the poster, the title or both. */
+		id?: string | number;
+		type: MediaType;
 		href?: string;
 		date?: string;
-		src?: string | Promise<string>;
+		src?: string;
 	} = $props();
 
-	async function generateCover(id: string | number, type: 'movie' | 'show') {
-		const headers = {
-			accept: 'application/json',
-			Authorization: 'Bearer ' + PUBLIC_TMDB_KEY
-		};
+	type Details = { title?: string; src: string };
 
-		const imagesRequest = await fetch(
-			`https://api.themoviedb.org/3/${type == 'show' ? 'tv' : 'movie'}/${id}/images?language=en`,
-			{
-				method: 'GET',
-				headers
-			}
-		);
-		const imagesData = await imagesRequest.json();
+	const PLACEHOLDER = '/placeholder.png';
 
-		const imageURL = imagesData?.posters?.[0]?.file_path;
-		return imageURL ? 'https://image.tmdb.org/t/p/w200' + imageURL : '/placeholder.png';
+	/** A single request, whether or not the title is missing too. */
+	async function loadDetails(
+		id: string | number | undefined,
+		type: MediaType,
+		needsTitle: boolean
+	): Promise<Details> {
+		if (!id) return { src: PLACEHOLDER };
+
+		try {
+			const path = `${type === 'show' ? 'tv' : 'movie'}/${id}`;
+			const res = await fetch(
+				'https://api.themoviedb.org/3/' +
+					(needsTitle ? `${path}?language=en-US` : `${path}/images?language=en`),
+				{
+					headers: { accept: 'application/json', Authorization: 'Bearer ' + PUBLIC_TMDB_KEY }
+				}
+			);
+			const data = await res.json();
+			const poster = needsTitle ? data.poster_path : data.posters?.[0]?.file_path;
+
+			return {
+				title: data.title ?? data.name,
+				src: poster ? 'https://image.tmdb.org/t/p/w200' + poster : PLACEHOLDER
+			};
+		} catch {
+			return { src: PLACEHOLDER };
+		}
 	}
 
-	let srcProvidedExternally = src !== undefined;
+	let details: Promise<Details> | undefined = $state();
 	$effect(() => {
-		if (!srcProvidedExternally) {
-			src = generateCover(id, type);
-		}
+		const needsTitle = title === undefined;
+		details = src && !needsTitle ? undefined : loadDetails(id, type, needsTitle);
 	});
 </script>
+
+{#snippet poster(url: string, alt?: string)}
+	<img src={url} {alt} class="aspect-[2/3] w-full object-cover" />
+{/snippet}
+
+{#snippet loading()}
+	<div class="aspect-[2/3] w-full">
+		<Skeleton class="bg-primary/40 h-full w-full" />
+	</div>
+{/snippet}
 
 <a
 	{href}
@@ -52,17 +77,27 @@
 		? 'transition-all duration-300 sm:hover:scale-105'
 		: ''}"
 >
-	{#await src}
-		<div class="aspect-[2/3] w-full">
-			<Skeleton class="bg-primary/40 h-full w-full" />
-		</div>
-	{:then src}
-		<img {src} alt={title} class="aspect-[2/3] w-full object-cover" />
-	{/await}
+	{#if src}
+		{@render poster(src, title)}
+	{:else if details}
+		{#await details}
+			{@render loading()}
+		{:then loaded}
+			{@render poster(loaded.src, title ?? loaded.title)}
+		{/await}
+	{:else}
+		{@render loading()}
+	{/if}
 	<div class="flex w-full flex-col gap-0.5 text-center">
-		<span class="truncate px-2 font-medium text-ellipsis text-neutral-800 dark:text-neutral-100"
-			>{title}</span
-		>
+		<span class="truncate px-2 font-medium text-ellipsis text-neutral-800 dark:text-neutral-100">
+			{#if title !== undefined}
+				{title}
+			{:else if details}
+				{#await details}&nbsp;{:then loaded}{loaded.title ?? 'Unknown title'}{/await}
+			{:else}
+				&nbsp;
+			{/if}
+		</span>
 		{#if date}
 			<span class="text-xs text-neutral-600 dark:text-neutral-400">
 				{DateTime.fromISO(date).toLocaleString({ timeStyle: 'short', dateStyle: 'short' })}

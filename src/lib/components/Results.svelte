@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { getUserFullHistoryIDs } from '$lib/utils/getUserHistory';
 	import {
 		getPersonCredits,
 		getMovieCredits,
@@ -11,6 +10,7 @@
 		type TMDBShowCastMember,
 		type TMDBPersonCastMember
 	} from '$lib/utils/getTMDBData';
+	import type { MediaItem, User } from '$lib/types';
 	import { Progress } from '$lib/elements/ui/progress/index';
 	import { Button } from '$lib/elements/ui/button';
 	import * as Alert from '$lib/elements/ui/alert/index';
@@ -21,14 +21,12 @@
 		user,
 		item,
 		type,
-		itemNumber,
-		acc
+		itemNumber
 	}: {
-		user?: TraktUser;
-		item: any;
+		user: User;
+		item: MediaItem;
 		type: Items;
 		itemNumber?: number | number[];
-		acc?: string;
 	} = $props();
 
 	let progress: number = $state(0);
@@ -44,6 +42,17 @@
 
 	let abortController: AbortController | null = null;
 
+	async function getHistoryIDs(signal: AbortSignal) {
+		// The account is in the URL so that the browser never reuses the history of another one.
+		const account = encodeURIComponent(`${user.provider}:${user.username}`);
+		const res = await fetch('/api/history?account=' + account, { signal });
+		if (!res.ok) {
+			const body = await res.json().catch(() => null);
+			throw new Error(body?.message || 'Could not load your history');
+		}
+		return new Set<string>(await res.json());
+	}
+
 	async function reverseTVMain() {
 		try {
 			error = null;
@@ -54,7 +63,7 @@
 			abortController = new AbortController();
 			const signal = abortController.signal;
 
-			const id = item.ids?.tmdb;
+			const id = item.tmdb;
 			if (!id) {
 				throw new Error('TMDB ID not found');
 			}
@@ -96,7 +105,7 @@
 			progressMax = credits.length + 2;
 			progress = 1;
 
-			const history = await getUserFullHistoryIDs('me', acc || 'acc');
+			const history = await getHistoryIDs(signal);
 
 			if (signal.aborted) return;
 			progress = 2;
@@ -110,7 +119,7 @@
 
 					const crossovers = personCredits.filter(
 						({ id: itemID }: { id: string }) =>
-							itemID !== (type === 'movies' ? 'm_' + id : 't_' + id) && history.includes(itemID)
+							itemID !== (type === 'movies' ? 'm_' + id : 't_' + id) && history.has(itemID)
 					);
 
 					if (crossovers.length > 0) {

@@ -5,16 +5,16 @@
 	import ArrowBackCircleOutline from '~icons/ion/arrow-back-circle-outline';
 
 	let { data } = $props();
-	let { user, item, seasonNumber, episodeNumber, acc } = data;
+	let { user, item, seasonNumber, episodeNumber } = data;
 	const type = 'episodes';
 </script>
 
-<Details {item} {type}>
+<Details {item} {user}>
 	<div class="flex flex-row items-center gap-3">
-		<a class="size-min cursor-pointer" href="/shows/{item.ids.slug}"
+		<a class="size-min cursor-pointer" href="/shows/{item.id}"
 			><ArrowBackCircleOutline class="size-8" /></a
 		>
 		<h2 class="text-xl font-semibold">Season {seasonNumber}, Episode {episodeNumber}</h2>
 	</div>
-	<Results {user} {type} {item} itemNumber={[seasonNumber, episodeNumber]} {acc} />
+	<Results {user} {type} {item} itemNumber={[seasonNumber, episodeNumber]} />
 </Details>
