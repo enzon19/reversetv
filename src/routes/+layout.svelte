@@ -1,10 +1,11 @@
 <script lang="ts">
 	import '../app.css';
 
-	import { PUBLIC_TRAKT_ID, PUBLIC_HOSTNAME } from '$env/static/public';
 	import type { Snippet } from 'svelte';
 
-	import { Button } from '$lib/elements/ui/button';
+	import LoginButtons from '$lib/components/LoginButtons.svelte';
+	import { PROVIDERS } from '$lib/providers';
+	import { Button, buttonVariants } from '$lib/elements/ui/button';
 	import * as Avatar from '$lib/elements/ui/avatar';
 	import * as Popover from '$lib/elements/ui/popover';
 	import { Input } from '$lib/elements/ui/input';
@@ -56,21 +57,20 @@
 				<Popover.Trigger class="inline-flex cursor-pointer items-center gap-2">
 					<span class="max-w-[100px] truncate">{user.username}</span>
 					<Avatar.Root>
-						<Avatar.Image alt={user.username} src={user.images.avatar.full} />
+						<Avatar.Image alt={user.username} src={user.avatar} />
 						<Avatar.Fallback>{user.username[0].toUpperCase()}</Avatar.Fallback>
 					</Avatar.Root>
 				</Popover.Trigger>
-				<Popover.Content class="mt-1">
+				<Popover.Content class="mt-1 flex flex-col gap-2">
+					<span class="text-center text-sm">Connected to {PROVIDERS[user.provider].name}</span>
 					<Button variant="destructive" class="w-full" onclick={signOut}>Sign out</Button>
 				</Popover.Content>
 			</Popover.Root>
 		{:else}
-			<a
-				href="https://trakt.tv/oauth/authorize?client_id={PUBLIC_TRAKT_ID}&redirect_uri={PUBLIC_HOSTNAME}/authorized&response_type=code"
-				class="inline-block"
-			>
-				<Button class="whitespace-nowrap">Continue with Trakt</Button>
-			</a>
+			<Popover.Root>
+				<Popover.Trigger class={buttonVariants()}>Sign in</Popover.Trigger>
+				<Popover.Content class="mt-1 flex flex-col gap-2"><LoginButtons /></Popover.Content>
+			</Popover.Root>
 		{/if}
 	</div>
 </header>
@@ -81,7 +81,9 @@
 	<span
 		>Made by <a href="https://enzon19.com" class="underline" target="_blank">enzon19</a>. Make a
 		donation
-		<a class="underline" href="https://enzon19.com/donate" target="_blank">here</a>.</span
+		<a class="underline" href="https://enzon19.com/donate" target="_blank">here</a>.{#if user}
+			{@const { name, site } = PROVIDERS[user.provider]}
+			Data from <a class="underline" href={site} target="_blank">{name}</a>.{/if}</span
 	>
 </footer>
 

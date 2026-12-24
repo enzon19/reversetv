@@ -1,22 +1,13 @@
-import { getShowData } from '$lib/utils/getTraktData';
-import { getShowHistory } from '$lib/utils/getUserHistory.js';
+import { orError, requireSession } from '$lib/server/session';
 import { redirect } from '@sveltejs/kit';
 
-export async function load({ params, cookies }) {
-	const slug = params.slug;
-	let seasonNumber = parseInt(params.seasonNumber || '1');
-
+export async function load({ params, cookies, parent }) {
+	const seasonNumber = parseInt(params.seasonNumber);
 	if (isNaN(seasonNumber)) redirect(303, '/shows/' + params.slug);
 
-	const showHistoryForUser = await getShowHistory(slug, cookies.get('access_token')); // for seasons, episodes + progress
-
-	const season = showHistoryForUser.seasons.find((e) => e.number === seasonNumber);
+	const { provider, token } = await requireSession({ cookies, parent });
+	const season = await orError(provider.getSeason(params.slug, seasonNumber, token));
 	if (!season) redirect(303, '/shows/' + params.slug);
 
-	const showData = await getShowData(slug); // basic info
-
-	return {
-		item: { ...showData, ...showHistoryForUser },
-		seasonNumber
-	};
+	return { ...season, seasonNumber };
 }

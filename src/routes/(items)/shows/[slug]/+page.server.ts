@@ -1,13 +1,6 @@
-import { getShowData } from '$lib/utils/getTraktData';
-import { getShowHistory } from '$lib/utils/getUserHistory.js';
+import { orError, requireSession } from '$lib/server/session';
 
-export async function load({ params, cookies }) {
-	const slug = params.slug;
-
-	const showData = await getShowData(slug); // basic info
-	const showHistoryForUser = await getShowHistory(slug, cookies.get('access_token')); // for seasons, episodes + progress
-
-	return {
-		item: { ...showData, ...showHistoryForUser }
-	};
+export async function load({ params, cookies, parent }) {
+	const { provider, token } = await requireSession({ cookies, parent });
+	return { item: await orError(provider.getShow(params.slug, token)) };
 }

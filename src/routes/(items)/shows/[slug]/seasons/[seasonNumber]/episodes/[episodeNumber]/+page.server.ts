@@ -1,28 +1,18 @@
-import { getShowData } from '$lib/utils/getTraktData';
-import { getShowHistory } from '$lib/utils/getUserHistory.js';
+import { orError, requireSession } from '$lib/server/session';
 import { redirect } from '@sveltejs/kit';
 
-export async function load({ params, cookies }) {
-	const slug = params.slug;
-	let seasonNumber = parseInt(params.seasonNumber || '1');
-	let episodeNumber = parseInt(params.episodeNumber || '1');
+export async function load({ params, cookies, parent }) {
+	const seasonNumber = parseInt(params.seasonNumber);
+	const episodeNumber = parseInt(params.episodeNumber);
 
 	if (isNaN(seasonNumber)) redirect(303, '/shows/' + params.slug);
-	if (isNaN(episodeNumber)) redirect(303, `/shows/${params.slug}/seasons/${params.seasonNumber}`);
+	const seasonPath = `/shows/${params.slug}/seasons/${seasonNumber}`;
+	if (isNaN(episodeNumber)) redirect(303, seasonPath);
 
-	const showHistoryForUser = await getShowHistory(slug, cookies.get('access_token'));
+	const { provider, token } = await requireSession({ cookies, parent });
+	const item = await orError(provider.getEpisode(params.slug, seasonNumber, episodeNumber, token));
+	// The season page takes it from here if the season does not exist either.
+	if (!item) redirect(303, seasonPath);
 
-	const season = showHistoryForUser.seasons.find((e) => e.number === seasonNumber);
-	if (!season) redirect(303, '/shows/' + params.slug);
-
-	if (episodeNumber > season.aired || episodeNumber < 1)
-		redirect(303, `/shows/${params.slug}/seasons/${params.seasonNumber}`);
-
-	const showData = await getShowData(slug);
-
-	return {
-		item: { ...showData, ...showHistoryForUser },
-		seasonNumber,
-		episodeNumber
-	};
+	return { item, seasonNumber, episodeNumber };
 }

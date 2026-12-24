@@ -1,9 +1,6 @@
-import { getMovieData } from '$lib/utils/getTraktData';
+import { orError, requireSession } from '$lib/server/session';
 
-export async function load({ params }) {
-	const item = await getMovieData(params.slug);
-
-	return {
-		item
-	};
+export async function load({ params, cookies, parent }) {
+	const { provider, token } = await requireSession({ cookies, parent });
+	return { item: await orError(provider.getMovie(params.slug, token)) };
 }

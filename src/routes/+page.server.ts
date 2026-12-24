@@ -1,15 +1,24 @@
-import { getUserMoviesHistory, getUserShowsHistory } from '$lib/utils/getUserHistory';
+import { getSession, orError } from '$lib/server/session';
+import lodash from 'lodash';
 import type { PageServerLoad } from './$types';
+
+// More than the widest grid shows.
+const MAX_ITEMS = 24;
 
 export const load: PageServerLoad = async ({ parent, cookies }) => {
 	const { user } = await parent();
+	const { provider, accessToken } = getSession(cookies);
+	if (!user || !accessToken) return { recent: [], random: [] };
 
-	if (!user) return {};
+	// Without a title and a TMDB id there is nothing to show in a poster.
+	const history = (await orError(provider.getHistory(accessToken))).filter(
+		(item) => item.title || item.tmdb
+	);
 
-	const movies = await getUserMoviesHistory('me', cookies.get('access_token'));
-	const shows = await getUserShowsHistory('me', cookies.get('access_token'));
-
-	const history = [...movies, ...shows];
-
-	return { history };
+	return {
+		recent: lodash
+			.orderBy(history, (item) => Date.parse(item.lastWatchedAt ?? '') || 0, 'desc')
+			.slice(0, MAX_ITEMS),
+		random: lodash.sampleSize(history, MAX_ITEMS)
+	};
 };

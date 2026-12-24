@@ -42,7 +42,6 @@
 				class="mt-2 grid grid-cols-[repeat(auto-fill,_minmax(170px,_1fr))] gap-0 gap-y-3 sm:gap-3"
 			>
 				{#each items as item}
-					<!-- href={`/${itemType}s/` + (item.show?.ids?.slug || item.movie?.ids?.slug)} -->
 					{@const itemType = item.media_type === 'tv' ? 'show' : 'movie'}
 					<div class="flex-1 basis-1/3">
 						<Poster
@@ -51,7 +50,7 @@
 							type={itemType}
 							src={item?.poster_path
 								? 'https://image.tmdb.org/t/p/w200' + item.poster_path
-								: undefined}
+								: '/placeholder.png'}
 						/>
 					</div>
 				{/each}
